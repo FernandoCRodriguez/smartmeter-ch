@@ -1,3 +1,5 @@
 .idea/
 .vscode/
 *.log
+# Zips descargados de Spring Initializr
+*.zip

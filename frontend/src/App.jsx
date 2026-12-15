@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import CosteDiario from './CosteDiario.jsx'
 import Tarifas from './Tarifas.jsx'
 
 const CADA_CUANTO_MS = 5000
+
+// Cada lectura es la energía de 5 segundos: en Wh se lee mejor que en kWh
+const enWh = (kwh) => (kwh * 1000).toFixed(2)
 
 function App() {
   const [lecturas, setLecturas] = useState([])
@@ -45,11 +49,13 @@ function App() {
         {Object.values(ultimaPorMedidor).map((lectura) => (
           <article key={lectura.medidorId} className="tarjeta">
             <h2>{lectura.medidorId}</h2>
-            <p className="valor">{lectura.kwh.toFixed(3)} kWh</p>
+            <p className="valor">{enWh(lectura.kwh)} Wh</p>
             <p className="hora">{new Date(lectura.momento).toLocaleTimeString()}</p>
           </article>
         ))}
       </section>
+
+      <CosteDiario />
 
       <h2>Últimas lecturas</h2>
       <table>
@@ -57,7 +63,7 @@ function App() {
           <tr>
             <th>Medidor</th>
             <th>Hora</th>
-            <th>Consumo (kWh)</th>
+            <th>Consumo (Wh)</th>
           </tr>
         </thead>
         <tbody>
@@ -65,11 +71,12 @@ function App() {
             <tr key={lectura.id}>
               <td>{lectura.medidorId}</td>
               <td>{new Date(lectura.momento).toLocaleTimeString()}</td>
-              <td>{lectura.kwh.toFixed(3)}</td>
+              <td>{enWh(lectura.kwh)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+
       <Tarifas />
     </main>
   )
