@@ -1,0 +1,42 @@
+# PostgreSQL para la demo. En producción sería un StatefulSet con un volumen
+# persistente o, mejor, una base de datos gestionada fuera del clúster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_DB, value: consumo }
+            - { name: POSTGRES_USER, value: energia }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: smartmeter-secret, key: POSTGRES_PASSWORD }
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "energia", "-d", "consumo"]
+            periodSeconds: 5
+          volumeMounts:
+            - { name: datos, mountPath: /var/lib/postgresql/data }
+      volumes:
+        - name: datos
+          emptyDir: {}   # se borra con el pod: suficiente para una demo
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]

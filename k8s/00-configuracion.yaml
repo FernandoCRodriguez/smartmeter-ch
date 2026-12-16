@@ -1,0 +1,22 @@
+# Configuración común: lo que en Docker Compose eran variables de entorno
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: smartmeter-config
+data:
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/consumo
+  SPRING_DATASOURCE_USERNAME: energia
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  TARIFAS_URL: http://tariff-service:8083
+---
+# Las contraseñas van en un Secret, no en el ConfigMap.
+# Ojo: un Secret solo está codificado en base64, no cifrado. En producción se
+# protegería con cifrado en etcd, permisos (RBAC) o un gestor como Vault.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: smartmeter-secret
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: energia
+  SPRING_DATASOURCE_PASSWORD: energia

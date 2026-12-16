@@ -1,3 +1,7 @@
+# Dos formas de arrancar:
+#   docker compose up -d                       -> solo infraestructura (para desarrollar con mvnw y npm)
+#   docker compose --profile app up -d --build -> la aplicación completa en contenedores
+
 services:
   kafka:
     image: apache/kafka:4.1.1
@@ -20,6 +24,13 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    # Kafka está "sano" cuando ya responde a los clientes
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
 
   kafka-ui:
     image: ghcr.io/kafbat/kafka-ui:latest
@@ -43,6 +54,68 @@ services:
       POSTGRES_PASSWORD: energia
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U energia -d consumo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---- La aplicación (perfil "app") ----
+
+  tariff-service:
+    profiles: ["app"]
+    build: ./tariff-service
+    image: smartmeter/tariff-service:1.0
+    container_name: tariff-service
+    ports:
+      - "8083:8083"
+    restart: on-failure
+
+  consumption-service:
+    profiles: ["app"]
+    build: ./consumption-service
+    image: smartmeter/consumption-service:1.0
+    container_name: consumption-service
+    ports:
+      - "8081:8081"
+    # Las variables de entorno sustituyen a lo que dice application.yaml:
+    # dentro de Docker los servicios se encuentran por su nombre, no por localhost
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/consumo
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      TARIFAS_URL: http://tariff-service:8083
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      tariff-service:
+        condition: service_started
+    restart: on-failure
+
+  meter-simulator:
+    profiles: ["app"]
+    build: ./meter-simulator
+    image: smartmeter/meter-simulator:1.0
+    container_name: meter-simulator
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: on-failure
+
+  frontend:
+    profiles: ["app"]
+    build: ./frontend
+    image: smartmeter/frontend:1.0
+    container_name: frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - consumption-service
+      - tariff-service
+    restart: on-failure
 
 volumes:
   postgres-data:

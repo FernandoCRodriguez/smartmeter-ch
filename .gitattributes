@@ -1,0 +1,6 @@
+# Los scripts que se ejecutan en Linux (Docker, GitHub Actions) siempre con
+# finales de línea de Linux, aunque se editen en Windows
+mvnw text eol=lf
+*.sh text eol=lf
+# Y los de Windows, con los de Windows
+*.cmd text eol=crlf

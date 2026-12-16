@@ -1,0 +1,38 @@
+# Una sola réplica: dos simuladores enviarían lecturas duplicadas de los mismos contadores
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: meter-simulator
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: meter-simulator }
+  template:
+    metadata:
+      labels: { app: meter-simulator }
+    spec:
+      containers:
+        - name: meter-simulator
+          image: smartmeter/meter-simulator:1.0
+          # La imagen se construye en local: no hay que descargarla de ningún registro
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8082 }]
+          envFrom:
+            - configMapRef: { name: smartmeter-config }
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { memory: 512Mi }
+          # Spring Boot activa solo estos endpoints al detectar que corre en Kubernetes.
+          # startup: da tiempo a que arranque la JVM antes de vigilarla
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+            periodSeconds: 5
+            failureThreshold: 30
+          # liveness: si falla, Kubernetes reinicia el contenedor
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+            periodSeconds: 10
+          # readiness: si falla, el pod deja de recibir tráfico (pero no se reinicia)
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8082 }
+            periodSeconds: 5

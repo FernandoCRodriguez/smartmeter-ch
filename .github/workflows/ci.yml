@@ -1,0 +1,46 @@
+# Integración continua: en cada push y cada pull request, GitHub compila
+# los tres servicios, pasa todos sus tests y construye el frontal.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  servicios:
+    name: ${{ matrix.servicio }}
+    runs-on: ubuntu-latest
+    # Una ejecución en paralelo por servicio
+    strategy:
+      fail-fast: false
+      matrix:
+        servicio: [meter-simulator, consumption-service, tariff-service]
+    defaults:
+      run:
+        working-directory: ${{ matrix.servicio }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: ${{ matrix.servicio }}/pom.xml
+      # verify = compilar + tests. Los runners de GitHub traen Docker,
+      # así que los tests con Testcontainers funcionan igual que en local.
+      - run: chmod +x mvnw && ./mvnw -B verify
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
